@@ -1,0 +1,26 @@
+{
+  "name": "Vokabeltrainer B2 — Kursvokabeln",
+  "short_name": "Vokabeln",
+  "description": "Flashcards for the vocabulary from the B2 course notes: 1,194 cards, recognition, production and gender, works offline.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f7f5f0",
+  "theme_color": "#f7f5f0",
+  "lang": "de",
+  "dir": "ltr",
+  "categories": ["education"],
+  "icons": [
+    { "src": "./icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Lernen", "url": "./?screen=study" },
+    { "name": "Fortschritt", "url": "./?screen=progress" },
+    { "name": "Liste", "url": "./?screen=list" }
+  ]
+}

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Vokabeltrainer B2</title>
+<meta name="description" content="Flashcards for the vocabulary from the B2 course notes. 1,194 cards, three tracks, works offline.">
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#14181d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Vokabeln">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <nav class="tabs" role="tablist">
+    <button class="tab" role="tab" data-screen="study" aria-selected="true">Lernen</button>
+    <button class="tab" role="tab" data-screen="progress" aria-selected="false">Fortschritt</button>
+    <button class="tab" role="tab" data-screen="list" aria-selected="false">Liste</button>
+  </nav>
+  <div class="topbar-right">
+    <button id="install" class="ghost" hidden>Installieren</button>
+    <button id="settings-open" class="ghost" aria-label="Einstellungen" title="Einstellungen">
+      <span class="gear">&#9881;</span><span class="settings-word">Einstellungen</span></button>
+  </div>
+</header>
+
+<main>
+  <!-- ─────────────────────────────── Lernen ─────────────────────────────── -->
+  <section id="screen-study" class="screen active">
+    <div class="tracks" role="tablist" aria-label="Übungsart">
+      <button class="track" data-track="0" aria-selected="true">
+        <b>Erkennen</b><small>DE → EN</small></button>
+      <button class="track" data-track="1" aria-selected="false">
+        <b>Bilden</b><small>EN → DE</small></button>
+      <button class="track" data-track="2" aria-selected="false">
+        <b>Artikel</b><small>der / die / das</small></button>
+    </div>
+
+    <div class="progress"><div id="progress-bar"></div></div>
+    <p class="counter"><span id="counter"></span><span id="scope" class="scope"></span></p>
+
+    <div id="question" class="question">
+      <p class="prompt-kind" id="prompt-kind"></p>
+      <p class="prompt" id="prompt"></p>
+
+      <form id="answer-form" class="answer-row" autocomplete="off">
+        <input id="answer" class="answer" type="text" inputmode="text"
+               autocapitalize="off" autocorrect="off" spellcheck="false"
+               enterkeyhint="done" aria-label="Antwort auf Deutsch">
+      </form>
+
+      <div id="choices" class="choices" hidden></div>
+
+      <div id="reveal" class="reveal" hidden>
+        <p class="verdict" id="verdict"></p>
+        <p class="solution" id="solution"></p>
+        <p class="note" id="note"></p>
+        <p class="origin" id="origin"></p>
+      </div>
+
+      <div class="actions">
+        <button id="show" class="primary wide">Umdrehen</button>
+        <div id="grades" class="grades" hidden>
+          <button class="grade" data-grade="again"><b>Nochmal</b><small>1</small></button>
+          <button class="grade" data-grade="hard"><b>Schwer</b><small>2</small></button>
+          <button class="grade" data-grade="good"><b>Gut</b><small>3</small></button>
+          <button class="grade" data-grade="easy"><b>Leicht</b><small>4</small></button>
+        </div>
+      </div>
+      <p class="nudge" id="nudge"><kbd>Enter</kbd> umdrehen · <kbd>1</kbd>–<kbd>4</kbd> bewerten</p>
+    </div>
+
+    <div id="summary" class="summary" hidden>
+      <p class="score" id="score"></p>
+      <p class="moved" id="moved"></p>
+      <button id="again" class="primary">Weiterlernen <kbd>Enter</kbd></button>
+    </div>
+  </section>
+
+  <!-- ────────────────────────────── Fortschritt ─────────────────────────── -->
+  <section id="screen-progress" class="screen">
+    <div id="track-cards" class="track-cards"></div>
+
+    <h2 class="section-head">Letzte 60 Tage</h2>
+    <div id="history" class="history"></div>
+
+    <h2 class="section-head">Nach Wortart</h2>
+    <div id="pos-table"></div>
+
+    <h2 class="section-head">Nach Lektion</h2>
+    <p class="lede">Der Balken zeigt, welcher Anteil der Karten dieser Lektion
+       in allen drei Übungen schon sicher sitzt (Intervall ab 21&nbsp;Tagen).</p>
+    <div id="unit-table"></div>
+
+    <h2 class="section-head">Schwierigste Karten</h2>
+    <div id="hardest"></div>
+  </section>
+
+  <!-- ──────────────────────────────── Liste ─────────────────────────────── -->
+  <section id="screen-list" class="screen">
+    <div class="searchbar">
+      <input id="search" type="search" placeholder="Suchen — deutsch oder englisch"
+             autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Suchen">
+    </div>
+    <p class="lede" id="list-note"></p>
+    <div id="list"></div>
+  </section>
+</main>
+
+<!-- ───────────────────────────── Einstellungen ───────────────────────────── -->
+<dialog id="settings">
+  <h2>Einstellungen</h2>
+
+  <label class="row">
+    <input type="checkbox" id="notes-toggle">
+    <span>Hinweis zur Karte zeigen<br>
+      <small>Plural, Perfektform oder der Beispielsatz, der im Kursheft
+      neben dem Wort stand.</small></span>
+  </label>
+
+  <label class="row stacked">
+    <span>Neue Karten pro Tag und Übung: <b id="new-value"></b></span>
+    <input type="range" id="new-per-day" min="0" max="40" step="2">
+  </label>
+
+  <hr>
+  <h3>Wortarten</h3>
+  <div id="pos-filter" class="chips"></div>
+
+  <h3>Lektionen</h3>
+  <p class="small">Nichts ausgewählt heißt: alle.</p>
+  <div class="filter-actions">
+    <button id="units-all" class="ghost">Alle</button>
+    <button id="units-none" class="ghost">Keine</button>
+  </div>
+  <div id="unit-filter" class="chips scroll"></div>
+
+  <hr>
+  <div class="row buttons">
+    <button id="export" class="ghost">Daten sichern</button>
+    <button id="import" class="ghost">Daten laden</button>
+    <button id="reset" class="ghost danger">Verlauf löschen</button>
+  </div>
+  <input type="file" id="import-file" accept="application/json" hidden>
+  <p class="small" id="stats"></p>
+  <p class="small build" id="build"></p>
+  <form method="dialog"><button class="primary">Schließen</button></form>
+</dialog>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
