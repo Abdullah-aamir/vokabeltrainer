@@ -5,7 +5,7 @@
  * old cache is deleted on activate and the new worker takes over at once.
  */
 
-const CACHE = 'vokabeltrainer-v1';
+const CACHE = 'vokabeltrainer-v2';
 
 const SHELL = [
   './',

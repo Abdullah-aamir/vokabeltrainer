@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Vokabeltrainer B2</title>
-<meta name="description" content="Flashcards for the vocabulary from the B2 course notes. 1,194 cards, three tracks, works offline.">
+<meta name="description" content="Swipeable flashcards for the vocabulary from the B2 course notes. 1,194 cards, three tracks, works offline.">
 <link rel="manifest" href="./manifest.json">
 <meta name="theme-color" content="#14181d" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f7f5f0" media="(prefers-color-scheme: light)">
@@ -20,13 +20,14 @@
 <header class="topbar">
   <nav class="tabs" role="tablist">
     <button class="tab" role="tab" data-screen="study" aria-selected="true">Lernen</button>
+    <button class="tab" role="tab" data-screen="weak" aria-selected="false">Schwächen</button>
     <button class="tab" role="tab" data-screen="progress" aria-selected="false">Fortschritt</button>
     <button class="tab" role="tab" data-screen="list" aria-selected="false">Liste</button>
   </nav>
   <div class="topbar-right">
     <button id="install" class="ghost" hidden>Installieren</button>
     <button id="settings-open" class="ghost" aria-label="Einstellungen" title="Einstellungen">
-      <span class="gear">&#9881;</span><span class="settings-word">Einstellungen</span></button>
+      <span class="gear">&#9881;</span></button>
   </div>
 </header>
 
@@ -42,45 +43,43 @@
         <b>Artikel</b><small>der / die / das</small></button>
     </div>
 
+    <div id="weak-banner" class="banner" hidden>
+      <span>Schwächen-Modus — nur Wörter, die du nach links gewischt hast.</span>
+      <button id="weak-exit" class="ghost">Alle Wörter</button>
+    </div>
+
     <div class="progress"><div id="progress-bar"></div></div>
     <p class="counter"><span id="counter"></span><span id="scope" class="scope"></span></p>
 
     <div id="question" class="question">
-      <p class="prompt-kind" id="prompt-kind"></p>
-      <p class="prompt" id="prompt"></p>
+      <!-- The stack. The top card is draggable; the two behind it are just
+           depth, so you can see that there is more to come. -->
+      <div id="stack" class="stack" aria-live="polite"></div>
 
-      <form id="answer-form" class="answer-row" autocomplete="off">
-        <input id="answer" class="answer" type="text" inputmode="text"
-               autocapitalize="off" autocorrect="off" spellcheck="false"
-               enterkeyhint="done" aria-label="Antwort auf Deutsch">
-      </form>
-
-      <div id="choices" class="choices" hidden></div>
-
-      <div id="reveal" class="reveal" hidden>
-        <p class="verdict" id="verdict"></p>
-        <p class="solution" id="solution"></p>
-        <p class="note" id="note"></p>
-        <p class="origin" id="origin"></p>
+      <div class="swipe-actions">
+        <button id="miss" class="swipe-btn miss" aria-label="Wusste ich nicht">
+          <span class="icon">✗</span><span class="label">Nochmal</span></button>
+        <button id="next-card" class="swipe-btn next" hidden>
+          <span class="label">Weiter</span><span class="icon">→</span></button>
+        <button id="hit" class="swipe-btn hit" aria-label="Wusste ich">
+          <span class="icon">✓</span><span class="label">Kenn ich</span></button>
       </div>
-
-      <div class="actions">
-        <button id="show" class="primary wide">Umdrehen</button>
-        <div id="grades" class="grades" hidden>
-          <button class="grade" data-grade="again"><b>Nochmal</b><small>1</small></button>
-          <button class="grade" data-grade="hard"><b>Schwer</b><small>2</small></button>
-          <button class="grade" data-grade="good"><b>Gut</b><small>3</small></button>
-          <button class="grade" data-grade="easy"><b>Leicht</b><small>4</small></button>
-        </div>
-      </div>
-      <p class="nudge" id="nudge"><kbd>Enter</kbd> umdrehen · <kbd>1</kbd>–<kbd>4</kbd> bewerten</p>
+      <p class="nudge">Wische die Karte nach links oder rechts.<span class="keys">
+        Tastatur: <kbd>←</kbd> <kbd>→</kbd></span></p>
     </div>
 
     <div id="summary" class="summary" hidden>
       <p class="score" id="score"></p>
       <p class="moved" id="moved"></p>
-      <button id="again" class="primary">Weiterlernen <kbd>Enter</kbd></button>
+      <button id="again" class="primary">Weiterlernen</button>
     </div>
+  </section>
+
+  <!-- ────────────────────────────── Schwächen ───────────────────────────── -->
+  <section id="screen-weak" class="screen">
+    <p class="lede" id="weak-lede"></p>
+    <div class="filter-actions" id="weak-actions"></div>
+    <div id="weak-list"></div>
   </section>
 
   <!-- ────────────────────────────── Fortschritt ─────────────────────────── -->
@@ -97,9 +96,6 @@
     <p class="lede">Der Balken zeigt, welcher Anteil der Karten dieser Lektion
        in allen drei Übungen schon sicher sitzt (Intervall ab 21&nbsp;Tagen).</p>
     <div id="unit-table"></div>
-
-    <h2 class="section-head">Schwierigste Karten</h2>
-    <div id="hardest"></div>
   </section>
 
   <!-- ──────────────────────────────── Liste ─────────────────────────────── -->
@@ -119,9 +115,16 @@
 
   <label class="row">
     <input type="checkbox" id="notes-toggle">
-    <span>Hinweis zur Karte zeigen<br>
+    <span>Hinweis auf der Rückseite zeigen<br>
       <small>Plural, Perfektform oder der Beispielsatz, der im Kursheft
       neben dem Wort stand.</small></span>
+  </label>
+
+  <label class="row">
+    <input type="checkbox" id="typing-toggle">
+    <span>Bei „Bilden“ tippen statt wischen<br>
+      <small>Strenger: du schreibst das deutsche Wort, die Karte dreht sich
+      von selbst um und zählt es als gewusst oder nicht.</small></span>
   </label>
 
   <label class="row stacked">

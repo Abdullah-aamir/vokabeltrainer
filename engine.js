@@ -97,6 +97,15 @@ export function trackPool(track) {
  * future interval; Easy lengthens them. Intervals are whole days, so the app
  * never asks you twice in one evening for something you just got right.
  * ======================================================================== */
+/* A swipe is the whole interaction, so there are two outcomes, not four:
+   left = the word did not come, right = it did. The other two grades stay
+   available to the keyboard and to the buttons under the stack. */
+export const SWIPE_LEFT = 'again';
+export const SWIPE_RIGHT = 'good';
+export const WEAK_REQUEUE_GAP = 3;    // cards to let past before a miss returns
+export const WEAK_MAX_RETURNS = 2;    // ... at most this often in one session
+export const WEAK_BOOST = DAY / 2;    // how far a miss jumps the review queue
+
 export const GRADES = [
   { key: 'again', label: 'Nochmal', hint: 'wusste ich nicht', value: 1 },
   { key: 'hard',  label: 'Schwer',  hint: 'mit Mühe',        value: 2 },
@@ -202,12 +211,43 @@ export function newLeftToday(state, track, nowMs, limit = NEW_PER_DAY) {
  * learned together rather than scattered. Nothing is ever shown twice in one
  * session.
  * ======================================================================== */
+/**
+ * How weak a card is on this track: the number of times it has been swiped
+ * left. This is the only thing the app treats as evidence of a gap, and it is
+ * what both the Schwächen screen and the review order are built on.
+ */
+export function weakness(state, track, idx) {
+  return state.tracks[track].get(idx)?.lapses || 0;
+}
+
+/** Every card ever swiped left on this track, worst first. */
+export function weakCards(state, track, filter = null) {
+  return trackPool(track)
+    .filter(i => (!filter || filter(DECK[i])) && weakness(state, track, i) > 0)
+    .sort((a, b) => weakness(state, track, b) - weakness(state, track, a) || a - b);
+}
+
+/** A filter that keeps only the cards you have missed — the Schwächen drill. */
+export function makeWeakFilter(state, track, base = null) {
+  const weak = new Set(weakCards(state, track, base));
+  return weak.size ? card => weak.has(card.i) : null;
+}
+
+/**
+ * Due cards, soonest first — except that a card you have swiped left before
+ * jumps the queue, by half a day per miss and at most five misses' worth. A
+ * word you keep forgetting therefore comes back ahead of words you merely
+ * have not seen for a while, which is the whole point of marking it.
+ */
 export function dueCards(state, track, nowMs, filter = null) {
   const pool = trackPool(track).filter(i => !filter || filter(DECK[i]));
   const out = [];
   for (const i of pool) {
     const s = state.tracks[track].get(i);
-    if (s && isSeen(s) && s.due != null && s.due <= nowMs) out.push([i, s.due]);
+    if (s && isSeen(s) && s.due != null && s.due <= nowMs) {
+      const boost = Math.min(s.lapses || 0, 5) * WEAK_BOOST;
+      out.push([i, s.due - boost]);
+    }
   }
   out.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
   return out.map(x => x[0]);
@@ -361,7 +401,9 @@ export const DEFAULT_SETTINGS = {
   track: 0,
   units: null,        // null = all; otherwise an array of unit indices
   pos: null,          // null = all; otherwise an array of pos indices
-  notes: true,        // show the usage note with the answer
+  notes: true,        // show the usage note on the back of the card
+  typing: false,      // type the German instead of swiping (Bilden only)
+  weakOnly: false,    // drill only what has been swiped left
   newPerDay: NEW_PER_DAY,
 };
 

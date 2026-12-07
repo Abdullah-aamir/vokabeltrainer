@@ -12,6 +12,8 @@
 import { CARDS, UNITS, SOURCES, POS, POS_LABEL } from './vocab.js';
 import {
   DECK, BY_UNIT, BY_POS, GENDER_CARDS, TRACKS, GRADES, SESSION_LENGTH,
+  SWIPE_LEFT, SWIPE_RIGHT, WEAK_REQUEUE_GAP, WEAK_MAX_RETURNS, WEAK_BOOST,
+  weakness, weakCards, makeWeakFilter,
   NEW_PER_DAY, MATURE_DAYS, EASE_MIN, EASE_MAX, EASE_START, DAY,
   mulberry32, freshState, freshCardState, schedule, applyReview, rebuildState,
   getCardState, buildSession, makeQuestion, check, fold, variants,
@@ -458,6 +460,99 @@ test('18. Search finds a card from either side, umlauts and case aside', () => {
   assert(byEnglish.length > 0, 'search must work on the English side too');
   eq(search('').length, 0, 'an empty query finds nothing:');
   assert(search('zzzzqqq').length === 0, 'a nonsense query finds nothing');
+});
+
+
+/* ===========================================================================
+ * 19-21. The swipe, and what a left swipe is worth.
+ * ======================================================================== */
+test('19. A swipe left and a swipe right each mean exactly one thing', () => {
+  eq(SWIPE_LEFT, 'again', 'left is the Nochmal grade:');
+  eq(SWIPE_RIGHT, 'good', 'right is the Gut grade:');
+
+  const state = freshState();
+  const [a, b] = trackPool(0);
+
+  applyReview(state, { ts: T0, card: a, track: 0, grade: SWIPE_LEFT, correct: 0 });
+  const left = getCardState(state, 0, a);
+  eq(left.interval, 0, 'a word you did not know is due again today:');
+  eq(left.lapses, 1, 'and it is counted as a miss:');
+  eq(left.due, T0, 'due immediately:');
+  assert(left.ease < EASE_START, 'a miss lowers the ease');
+
+  applyReview(state, { ts: T0, card: b, track: 0, grade: SWIPE_RIGHT, correct: 1 });
+  const right = getCardState(state, 0, b);
+  assert(right.interval >= 1, 'a word you knew moves at least a day away');
+  eq(right.lapses, 0, 'and is not counted as a miss:');
+  assert(right.due > T0, 'so it is not due again today');
+
+  eq(weakness(state, 0, a), 1, 'the left swipe is the weakness:');
+  eq(weakness(state, 0, b), 0, 'the right swipe is not:');
+  eq(weakness(state, 1, a), 0, 'and weakness is per track:');
+});
+
+test('20. Words swiped left are collected, sorted and can be drilled alone', () => {
+  const state = freshState();
+  const pool = trackPool(0);
+  const [one, two, three, known] = pool;
+
+  for (let k = 0; k < 3; k++) {
+    applyReview(state, { ts: T0 + k, card: two, track: 0, grade: SWIPE_LEFT, correct: 0 });
+  }
+  applyReview(state, { ts: T0, card: one, track: 0, grade: SWIPE_LEFT, correct: 0 });
+  applyReview(state, { ts: T0, card: three, track: 0, grade: SWIPE_LEFT, correct: 0 });
+  applyReview(state, { ts: T0, card: known, track: 0, grade: SWIPE_RIGHT, correct: 1 });
+
+  const weak = weakCards(state, 0);
+  eq(weak.length, 3, 'only the words swiped left are weaknesses:');
+  eq(weak[0], two, 'worst first:');
+  assert(!weak.includes(known), 'a word you knew is not a weakness');
+
+  // the Schwächen drill shows those and nothing else
+  const filter = makeWeakFilter(state, 0);
+  const qs = buildSession(state, 0, { now: T0 + 60e3, n: 10, filter, newLimit: 20 });
+  assert(qs.length > 0, 'the drill must produce cards');
+  const allowed = new Set(weak);
+  for (const q of qs) {
+    assert(allowed.has(q.card.i), `${q.card.de} is not one of the weak words`);
+  }
+  eq(makeWeakFilter(freshState(), 0), null, 'nothing missed yet means no drill filter:');
+});
+
+test('21. A missed word jumps the queue, but only so far', () => {
+  const state = freshState();
+  const pool = trackPool(1);
+  const missed = pool[0], older = pool[1], same = pool[2];
+
+  // all three are due; `missed` has been forgotten twice
+  state.tracks[1].set(missed, { ease: 2.0, interval: 2, reps: 4, lapses: 2,
+                                due: T0 - 1 * DAY, last: T0 });
+  state.tracks[1].set(same, { ease: 2.5, interval: 2, reps: 2, lapses: 0,
+                              due: T0 - 1 * DAY, last: T0 });
+  state.tracks[1].set(older, { ease: 2.5, interval: 2, reps: 2, lapses: 0,
+                               due: T0 - 3 * DAY, last: T0 });
+
+  const due = dueCards(state, 1, T0);
+  assert(due.indexOf(missed) < due.indexOf(same),
+    'between two cards due at the same moment, the forgotten one comes first');
+  assert(due.indexOf(older) < due.indexOf(missed),
+    'but a card due two days longer still comes before it');
+
+  // the boost is bounded: 50 misses cannot beat a card due a month longer
+  state.tracks[1].set(missed, { ease: 1.3, interval: 0, reps: 60, lapses: 50,
+                                due: T0 - 1 * DAY, last: T0 });
+  state.tracks[1].set(older, { ease: 2.5, interval: 2, reps: 2, lapses: 0,
+                               due: T0 - 30 * DAY, last: T0 });
+  const due2 = dueCards(state, 1, T0);
+  assert(due2.indexOf(older) < due2.indexOf(missed),
+    'the queue jump is capped, so nothing can monopolise the session');
+  assert(5 * WEAK_BOOST <= 3 * DAY, 'the cap stays within a few days');
+
+  // and the app brings a missed card back inside the same round
+  assert(WEAK_REQUEUE_GAP >= 1 && WEAK_REQUEUE_GAP <= 6,
+    'a missed card comes back a few cards later, not immediately or at the end');
+  assert(WEAK_MAX_RETURNS >= 1 && WEAK_MAX_RETURNS <= 3,
+    'but a single card cannot take over the round');
 });
 
 console.log(`\n${passed} bestanden, ${failed} fehlgeschlagen\n`);
